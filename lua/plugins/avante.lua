@@ -35,7 +35,15 @@ return {
                 default = {
                     embed_image_as_base64 = false,
                     prompt_for_file_name = false,
-                    drag_and_drop = { insert_mode = true },
+                    -- img-clip 在 plugin/img-clip.lua 里全局覆写了 vim.paste,
+                    -- 所以每次普通 Cmd+V 都会先被它当成"可能是图片路径"试一遍,
+                    -- 失败就弹 `img-clip: Content is not an image.` 通知.
+                    -- 上游本想用 util.verbose=false 压掉, 但 util.warn 读的是
+                    -- config.get_opt("verbose"), 那行是死代码 (见 plugin/img-clip.lua:72).
+                    -- get_opt 在 drag_and_drop 模式下会优先查 drag_and_drop.<key>,
+                    -- 所以这里只关掉拖拽/粘贴路径的提示, :PasteImage 和 avante
+                    -- 真正贴图时的报错仍然可见.
+                    drag_and_drop = { insert_mode = true, verbose = false },
                     use_absolute_path = true,
                 },
             },
