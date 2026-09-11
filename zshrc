@@ -211,3 +211,58 @@ if [ -s "$NVM_DIR/nvm.sh" ]; then
   unset _nvm_bin
 fi
 export PATH="$HOME/.opencode/bin:$PATH"
+
+# ============================================
+# devbox sshfs mount
+# ============================================
+# Mounts the devbox home over sshfs at ~/projects/devbox. This uses FUSE-T
+# (/usr/local/bin/sshfs, userspace NFS) rather than macFUSE, whose kext will
+# not load on this Apple Silicon machine without Reduced Security.
+#
+# The mount rides on the Kerberos ticket: once the ticket expires the mount
+# wedges with I/O errors rather than reconnecting, so kinit alone is not
+# enough -- use devbox-remount afterwards.
+#
+# Do not run whole-tree searches (rg, telescope, gopls indexing) against the
+# mount; every stat round-trips over NFS-loopback plus SSH. Use a remote nvim
+# over `ssh -t devbox 'tmux new -A -s dev'` for actual editing work.
+DEVBOX_MOUNT="$HOME/projects/devbox"
+DEVBOX_REMOTE="devbox:/data00/home/zhangfeng.z"
+
+devbox-mounted() {
+  mount | grep -q "on ${DEVBOX_MOUNT} "
+}
+
+devbox-mount() {
+  if devbox-mounted; then
+    echo "already mounted: $DEVBOX_MOUNT"
+    return 0
+  fi
+  if ! klist -t 2>/dev/null; then
+    echo "devbox-mount: no valid Kerberos ticket, run kinit first" >&2
+    return 1
+  fi
+  mkdir -p "$DEVBOX_MOUNT"
+  sshfs "$DEVBOX_REMOTE" "$DEVBOX_MOUNT" \
+    -o reconnect,ServerAliveInterval=15,ServerAliveCountMax=3 \
+    -o follow_symlinks,auto_cache,cache_timeout=60 \
+    -o volname=devbox \
+    && echo "mounted: $DEVBOX_MOUNT -> $DEVBOX_REMOTE"
+}
+
+devbox-umount() {
+  if ! devbox-mounted; then
+    echo "not mounted: $DEVBOX_MOUNT"
+    return 0
+  fi
+  # A wedged mount refuses a plain umount because the stat() to check it hangs,
+  # so fall back to a forced unmount.
+  umount "$DEVBOX_MOUNT" 2>/dev/null \
+    || diskutil unmount force "$DEVBOX_MOUNT" >/dev/null \
+    && echo "unmounted: $DEVBOX_MOUNT"
+}
+
+devbox-remount() {
+  devbox-umount
+  devbox-mount
+}
