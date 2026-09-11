@@ -7,6 +7,19 @@ vim.api.nvim_create_autocmd("BufLeave", {
         if name == "" then return end
         if name:find(lazy_path, 1, true) or name:find(site_path, 1, true) then return end
         if not vim.bo[args.buf].modifiable or vim.bo[args.buf].readonly then return end
+        -- 护栏: buffer 内容为空但磁盘上文件非空时, 绝不写盘.
+        -- 触发场景: 插件用 uri_to_bufnr()/bufadd() 造出未加载的空 buffer
+        -- (lspsaga 处理 gd 结果、诊断映射都会), 或误操作清空了内容.
+        -- 这里一旦 update 下去就是静默截断 —— 实测把 608 行的 go.mod 写成 0 字节,
+        -- 进而让 gopls 报 `no module path`, 整个工程的跳转/补全全废.
+        if not vim.api.nvim_buf_is_loaded(args.buf) then return end
+        local lines = vim.api.nvim_buf_get_lines(args.buf, 0, -1, false)
+        local empty = #lines == 0 or (#lines == 1 and lines[1] == "")
+        if empty and (vim.uv.fs_stat(name) or { size = 0 }).size > 0 then
+            vim.notify(("已跳过自动保存: %s (buffer 为空但磁盘非空)"):format(vim.fn.fnamemodify(name, ":~:.")),
+                vim.log.levels.WARN)
+            return
+        end
         pcall(vim.cmd, "silent! update")
     end,
     desc = "Auto-save buffer on leave (skip third-party plugin sources)",
@@ -92,3 +105,18 @@ vim.api.nvim_create_autocmd("User", {
         end, 200) -- 启动后 200ms 开始预加载
     end,
 })
+
+-- ============================================================================
+-- 输入法自动切换：进入 normal 模式时切英文，避免命令被输入法吃掉
+-- 依赖 im-select（macOS 本机已装）；插入模式不做任何干预
+-- 远端 (devbox 等 Linux) 上没有 im-select，jobstart 传不可执行的命令会直接抛
+-- E475，每次 InsertLeave 都弹一次，所以这里先探测再注册。
+-- ============================================================================
+if vim.fn.executable("im-select") == 1 then
+    vim.api.nvim_create_autocmd("InsertLeave", {
+        callback = function()
+            vim.fn.jobstart({ "im-select", "com.apple.keylayout.ABC" }, { detach = true })
+        end,
+        desc = "IM: switch to English in normal mode",
+    })
+end
