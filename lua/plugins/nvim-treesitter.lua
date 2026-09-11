@@ -44,9 +44,5 @@ return {
                 vim.opt_local.syntax = "" -- 禁用传统语法高亮
             end,
         })
-
-        -- -- 设置折叠方法为 treesitter（与 nvim-ufo 配合使用）
-        -- vim.opt.foldmethod = "expr"
-        -- vim.opt.foldexpr = "v:lua.vim.treesitter.foldexpr()"
     end
 }

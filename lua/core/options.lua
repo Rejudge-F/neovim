@@ -58,11 +58,7 @@ vim.opt.redrawtime   = 1500 -- 语法高亮超时时间
 vim.opt.scrolloff    = 8    -- 光标上下保留 8 行
 vim.opt.smoothscroll = true -- 启用平滑滚动 (Neovim 0.10+)
 
--- 折叠: treesitter 提供 foldexpr (Nvim 0.10+ 内置)
-vim.opt.foldmethod     = "expr"
-vim.opt.foldexpr       = "v:lua.vim.treesitter.foldexpr()"
-vim.opt.foldlevelstart = 99 -- 默认全部展开
-vim.opt.foldenable     = true
+-- 折叠: 交给 nvim-ufo 插件管理（foldmethod 由 ufo 接管为 manual）
 
 vim.diagnostic.config({
     virtual_text = false, -- 禁用行内文本（如错误信息）
