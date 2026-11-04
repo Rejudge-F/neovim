@@ -62,6 +62,9 @@ return {
                         gitsigns.nav_hunk('prev')
                     end
                 end)
+
+                map('n', '<leader>ph', gitsigns.preview_hunk, { desc = 'Preview hunk' })
+                map('n', '<leader>pi', gitsigns.preview_hunk_inline, { desc = 'Preview hunk inline' })
             end
         })
     end
