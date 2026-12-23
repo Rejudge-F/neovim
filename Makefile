@@ -302,6 +302,14 @@ terminal-macos:
 			printf '$(GREEN)[✓]$(RESET) Linked kitty.conf\n'; \
 		fi \
 	fi
+	@if [ -f choose_layout.py ]; then \
+		if [ -e "$$HOME/.config/kitty/choose_layout.py" ]; then \
+			printf '$(YELLOW)[!]$(RESET) choose_layout.py already exists — skipping\n'; \
+		else \
+			ln -sf "$$(pwd)/choose_layout.py" "$$HOME/.config/kitty/choose_layout.py"; \
+			printf '$(GREEN)[✓]$(RESET) Linked choose_layout.py\n'; \
+		fi \
+	fi
 	@if [ -f starship.toml ]; then \
 		if [ -f "$$HOME/.config/starship.toml" ]; then \
 			printf '$(YELLOW)[!]$(RESET) starship.toml already exists — skipping\n'; \
@@ -326,6 +334,14 @@ terminal-linux:
 		else \
 			ln -sf "$$(pwd)/kitty.conf" "$$HOME/.config/kitty/kitty.conf"; \
 			printf '$(GREEN)[✓]$(RESET) Linked kitty.conf\n'; \
+		fi \
+	fi
+	@if [ -f choose_layout.py ]; then \
+		if [ -e "$$HOME/.config/kitty/choose_layout.py" ]; then \
+			printf '$(YELLOW)[!]$(RESET) choose_layout.py already exists — skipping\n'; \
+		else \
+			ln -sf "$$(pwd)/choose_layout.py" "$$HOME/.config/kitty/choose_layout.py"; \
+			printf '$(GREEN)[✓]$(RESET) Linked choose_layout.py\n'; \
 		fi \
 	fi
 	@# Link starship.toml

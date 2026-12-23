@@ -27,7 +27,13 @@ return {
                     vim.cmd("Neotree close")
                 end
             else
+                local current_win = vim.api.nvim_get_current_win()
                 vim.cmd("Neotree toggle")
+                vim.schedule(function()
+                    if vim.api.nvim_win_is_valid(current_win) then
+                        vim.api.nvim_set_current_win(current_win)
+                    end
+                end)
             end
         end, { noremap = true, silent = true, desc = "Toggle Neo-tree" })
         require("neo-tree").setup({

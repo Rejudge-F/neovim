@@ -175,9 +175,6 @@ export BUN_INSTALL="$HOME/.bun"
 export PATH="$BUN_INSTALL/bin:$PATH"
 
 
-# OpenClaw Completion
-source "/Users/bytedance/.openclaw/completions/openclaw.zsh"
-
 # opencode
 export PATH=/Users/bytedance/.opencode/bin:$PATH
 
@@ -266,3 +263,40 @@ devbox-remount() {
   devbox-umount
   devbox-mount
 }
+
+[[ -s "/Users/bytedance/.gvm/scripts/gvm" ]] && source "/Users/bytedance/.gvm/scripts/gvm"
+[[ -n $CLAUDECODE ]] && unfunction cd 2>/dev/null
+
+export PATH="/Users/bytedance/.devflow-cli/bin:$PATH" # Added by devflow-cli installer
+export PATH=/Users/bytedance/.local/bin:$PATH
+
+# --- BEGIN FEDERATED REPO GIT TELEMETRY CODE BLOCK ---
+# https://bytedance.sg.larkoffice.com/docx/SurId67UBoZxHwxe07Clr5Ufgog
+
+# 【如何关闭 Git 遥测】把下面这一行的 USE_FEDERATED_REPO_GIT_TELEMETRY 改成 false，
+# 然后重新打开一个终端。改成 false 之后，Git 不会再生成 trace2 文件，我们也不会再上报任何数据，
+# 之前遗留的 trace2 文件会在下一次 rush install 时被清理掉。
+# 我们永远不会把这里的 false 改回 true。但请注意：只有新开的终端才会读到你的改动，
+# 已经开着的终端仍然沿用旧设置，需要重开一个。
+export USE_FEDERATED_REPO_GIT_TELEMETRY=true
+
+export FEDERATED_REPO_GIT_TELEMETRY_VERSION=2.3.0
+
+case "$USE_FEDERATED_REPO_GIT_TELEMETRY" in
+  false|False|FALSE|0)
+    # 已关闭：不设置 GIT_TRACE2_EVENT，Git 就不会写 trace2 文件。
+    # 如果它是从父进程继承来的、而且指向我们自己的目录，就清掉；指向别处说明是你自己配的，不动。
+    if [ "${GIT_TRACE2_EVENT:-}" = "$HOME/.trace2/event" ]; then
+      unset GIT_TRACE2_EVENT GIT_TRACE2_EVENT_BRIEF GIT_TRACE2_MAX_FILES GIT_TRACE2_EVENT_NESTING
+    fi
+    ;;
+  *)
+    export GIT_TRACE2_EVENT="$HOME/.trace2/event"
+    export GIT_TRACE2_EVENT_BRIEF=true
+    export GIT_TRACE2_MAX_FILES=10000
+    export GIT_TRACE2_EVENT_NESTING=1
+    ;;
+esac
+
+# --- END FEDERATED REPO GIT TELEMETRY CODE BLOCK ---
+[ -s "$NVM_DIR/nvm.sh" ] && . "$NVM_DIR/nvm.sh"

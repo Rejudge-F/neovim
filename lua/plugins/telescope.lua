@@ -5,6 +5,20 @@ return {
     keys = {
         { "<leader>f", "<cmd>Telescope find_files<cr>", desc = "Find files" },
         { "<leader>ss", "<cmd>Telescope live_grep<cr>", desc = "Live grep" },
+        { "<leader>st", function()
+            vim.ui.input({ prompt = "rg type (go/py/lua...): " }, function(t)
+                if t and t ~= "" then
+                    require("telescope.builtin").live_grep({ type_filter = t })
+                end
+            end)
+        end, desc = "Live grep by filetype" },
+        { "<leader>sg", function()
+            vim.ui.input({ prompt = "rg glob (空格分隔, !排除): " }, function(g)
+                if g and g ~= "" then
+                    require("telescope.builtin").live_grep({ glob_pattern = vim.split(g, "%s+", { trimempty = true }) })
+                end
+            end)
+        end, desc = "Live grep by glob" },
         { "<leader>p", "<cmd>NeovimProjectHistory<cr>", desc = "Find projects" },
         { "<leader>bf", "<cmd>Telescope buffers<cr>", desc = "Find buffers" },
         { "<leader>fr", "<cmd>Telescope frecency<cr>", desc = "Frecency files" },

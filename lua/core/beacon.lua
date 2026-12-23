@@ -62,6 +62,21 @@ vim.api.nvim_create_autocmd("ColorScheme", {
 
 -- 当前活跃的 fade timer, 用于跳转连打时中断上一次
 local active_timer = nil
+-- 上一次 flash 放置 extmark 的 buffer, 中断时需连它一起清掉
+local active_buf = nil
+
+-- 停掉活跃 timer 并清除它所在 buffer 的 extmark
+local function stop_active()
+    if active_timer then
+        active_timer:stop()
+        if not active_timer:is_closing() then active_timer:close() end
+        active_timer = nil
+    end
+    if active_buf and vim.api.nvim_buf_is_valid(active_buf) then
+        vim.api.nvim_buf_clear_namespace(active_buf, ns, 0, -1)
+    end
+    active_buf = nil
+end
 
 --- 在光标位置闪烁一段半透明粉色, 淡出到完全透明
 --- @param duration integer? 总淡出时长 (毫秒), 默认 400
@@ -74,12 +89,7 @@ function M.flash(duration, width)
     local row, col = unpack(vim.api.nvim_win_get_cursor(0))
     row = row - 1
 
-    if active_timer then
-        active_timer:stop()
-        if not active_timer:is_closing() then active_timer:close() end
-        active_timer = nil
-    end
-
+    stop_active()
     vim.api.nvim_buf_clear_namespace(buf, ns, 0, -1)
 
     local line = vim.api.nvim_buf_get_lines(buf, row, row + 1, false)[1] or ""
@@ -103,14 +113,18 @@ function M.flash(duration, width)
 
     local timer = vim.uv.new_timer()
     active_timer = timer
+    active_buf = buf
     timer:start(interval, interval, vim.schedule_wrap(function()
         frame = frame + 1
         if frame >= frames then
-            timer:stop()
-            if not timer:is_closing() then timer:close() end
-            if active_timer == timer then active_timer = nil end
-            if vim.api.nvim_buf_is_valid(buf) then
-                vim.api.nvim_buf_clear_namespace(buf, ns, 0, -1)
+            if active_timer == timer then
+                stop_active()
+            else
+                timer:stop()
+                if not timer:is_closing() then timer:close() end
+                if vim.api.nvim_buf_is_valid(buf) then
+                    vim.api.nvim_buf_clear_namespace(buf, ns, 0, -1)
+                end
             end
             set_hl(START_ALPHA) -- 重置, 供下次使用
             return

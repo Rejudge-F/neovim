@@ -52,6 +52,44 @@ vim.api.nvim_create_autocmd({ "FocusGained", "BufEnter", "CursorHold" }, {
     end,
 })
 
+-- 外部工具 (Claude 等) 改了后台 buffer 的文件时, 上面的 checktime 只在聚焦/
+-- 空闲 (updatetime 2s) 时才跑, 中间有窗口期: gopls 对"已打开"的文件信任
+-- nvim 的内存副本而非磁盘, 于是别的 buffer 跨文件引用这个还没重载的旧副本就
+-- 报 lsp error. 这里给每个真实文件 buffer 挂 libuv fs_event, 磁盘一变立即
+-- 对该 buffer 跑 checktime, 把新内容读进来并经 didChange 同步给 gopls.
+-- 没装 watchman/fswatch, 用内置 fs_event 即可; macOS 上 fs_event 对单文件生效.
+local function watch_buf(buf)
+    if not vim.api.nvim_buf_is_valid(buf) then return end
+    if vim.b[buf]._fswatch then return end
+    local name = vim.api.nvim_buf_get_name(buf)
+    if name == "" then return end
+    if (vim.bo[buf].buftype or "") ~= "" then return end -- 只看真实文件
+    local handle = vim.uv.new_fs_event()
+    if not handle then return end
+    vim.b[buf]._fswatch = true
+    local ok = pcall(function()
+        handle:start(name, {}, vim.schedule_wrap(function(err)
+            handle:stop()
+            vim.b[buf]._fswatch = nil
+            if err then return end
+            if vim.api.nvim_buf_is_valid(buf) and vim.fn.mode() ~= 'c' then
+                vim.api.nvim_buf_call(buf, function() vim.cmd('checktime') end)
+            end
+            -- rename/原子写 (多数编辑器都是写临时文件再 rename) 后原 inode 的
+            -- watch 会失效, 必须重挂.
+            if vim.api.nvim_buf_is_valid(buf) then watch_buf(buf) end
+        end))
+    end)
+    if not ok then
+        handle:stop()
+        vim.b[buf]._fswatch = nil
+    end
+end
+vim.api.nvim_create_autocmd({ "BufReadPost", "BufNewFile" }, {
+    callback = function(args) watch_buf(args.buf) end,
+    desc = "Watch file on disk and reload buffer immediately on external change",
+})
+
 -- LSP $/progress -> Nvim 0.12 progress-message 桥接
 -- 让 vim.ui.progress_status() 能拿到 LSP 进度，供 lualine 等显示
 -- 参考: :help LspProgress
